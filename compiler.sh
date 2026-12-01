@@ -51,10 +51,10 @@ if [ $? -ne 0 ]; then
 fi
 
 echo "==> Executando o analisador em '$FONTE'..."
-echo "----------------------------------------"
+echo "-----------------------------------------"
 
 ./main "$FONTE"
 
-echo "----------------------------------------"
+echo "-----------------------------------------"
 
 rm -f parser.tab.c parser.tab.h scanner.yy.c main

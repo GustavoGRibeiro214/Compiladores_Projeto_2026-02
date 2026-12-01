@@ -83,6 +83,7 @@ int exibirTabela () {
 
 /* Lexema do token atual e do anterior (usados nas mensagens de erro).
    Guardamos o TAMANHO de cada lexema em vez de depender do fim de string. */
+
 char lexema_atual[64];
 char lexema_anterior[64];
 int  tam_atual = 0;            /* caracteres guardados do token atual */
