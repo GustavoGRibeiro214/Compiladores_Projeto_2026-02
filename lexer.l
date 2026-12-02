@@ -4,7 +4,6 @@
 
 /*-------------------- Definitions --------------------*/
 #include<stdio.h>
-#include<string.h>
 #include "parser.tab.h"
 
 int yyparse(void);
@@ -18,68 +17,7 @@ int token_line = 1;
 /* Retorna no Caso de Erro */
 int erro_sintatico = 0;
 int erro_lexico = 0;
-
-typedef struct {
-
-	char nome[50];
-	int ID;
-
-} Tabela;
-
-Tabela tabelaDeSimbolos[100];
-int totalSimbolos = 0;
-
-int buscaNaTabela (char *nome) {
-
-/* Busca para ver se já tem o token na tabela */
-
-	for (int i = 0; i < totalSimbolos; i++) {
-		
-		if (strcmp(tabelaDeSimbolos[i].nome, nome) == 0) {
-
-			return i;
-
-		}
-
-	}
-
-/* Coloca o token na tabela se tiver espaço  */
-
-	if (totalSimbolos < 100) {
-
-		strcpy(tabelaDeSimbolos[totalSimbolos].nome, nome);
-		totalSimbolos++;
-		
-		return totalSimbolos - 1;
-	}
-
-	return -1;
-}
-
-
-int exibirTabela () {
-
-
-/* Percorrer a tabela e exiber cada token */
-	
-	if (totalSimbolos > 0) {
-
-		fprintf(yyout, "\n");
-		fprintf(yyout, "TABELA DE SÍMBOLOS \n");
-
-		for (int i = 0; i < totalSimbolos; i++) {
-	
-			fprintf(yyout,"POSIÇÃO: %d| LEXEMA: %s| \n",i , tabelaDeSimbolos[i].nome);
-
-		}
-
-		fprintf(yyout, "\n");
-
-		return 1;
-	}
-
-	return -1;
-}
+extern int erro_semantico; /* [Etapa 3] Flag de erro semantico definida no parser.y */
 
 /* Lexema do token atual e do anterior (usados nas mensagens de erro).
    Guardamos o TAMANHO de cada lexema em vez de depender do fim de string. */
@@ -287,10 +225,14 @@ other		.
 {ID} {
 	registrar_token();
 
-	/* So insere na tabela se o nome couber no buffer (50 posicoes) */
-	if (yyleng < 50) {
-		buscaNaTabela(yytext);
+	/* [Etapa 3] Copia o lexema para yylval.nome para que o parser controle escopos e tipos */
+	int i = 0;
+	while (yytext[i] != '\0' && i < 49) {
+		yylval.nome[i] = yytext[i];
+		i++;
 	}
+	yylval.nome[i] = '\0';
+
 	return ID;
 }
 
@@ -450,9 +392,6 @@ int main(int argc, char *argv[]) {
     /* Executar o analisador sintatico do Bison */
     int resultado = yyparse();
 
-    /* Exibir a tabela de simbolos */
-    exibirTabela();
-
     /* Verificar se a analise foi realizada sem erros */
     if (erro_sintatico == 0) {
         printf("Analise sintatica realizada com sucesso.\n");
@@ -466,6 +405,14 @@ int main(int argc, char *argv[]) {
     }
     else {
         printf("Analise lexica encontrou erro(s).\n");
+    }
+
+    /* [Etapa 3] Relatorio da analise semantica */
+    if (erro_semantico == 0) {
+        printf("Analise semantica realizada com sucesso.\n");
+    }
+    else {
+        printf("Analise semantica encontrou erro(s).\n");
     }
 
     /* Fechar o arquivo */
