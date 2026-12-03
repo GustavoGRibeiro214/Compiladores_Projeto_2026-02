@@ -136,6 +136,10 @@ int buscar_simbolo(const char *nome, int linha, int coluna) {
     return -1;
 }
 
+int eh_numerico(int tipo) {
+    return tipo == TIPO_INT || tipo == TIPO_FLOAT;
+}
+
 /* Verifica compatibilidade de tipos na atribuicao (var = expr) */
 
 void verificar_atribuicao(int tipo_var, int tipo_expr, const char *nome_var, int linha, int coluna) {
@@ -152,9 +156,16 @@ void verificar_atribuicao(int tipo_var, int tipo_expr, const char *nome_var, int
 
 /* Verificar se os tipos passados correspondem aos tipos numericos (INT ou FLOAT) */
 
-int verificar_binaria_numerica(int t1, int t2) {
-
+int verificar_binaria_numerica(int t1, int t2, const char *op, int linha, int coluna) {
     if (t1 == TIPO_ERRO || t2 == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    if (!eh_numerico(t1) || !eh_numerico(t2)) {
+        erro_semantico = 1;
+        fprintf(stderr,
+            "Erro semantico na linha %d, coluna %d: operador '%s' exige operandos numericos.\n",
+            linha, coluna, op);
         return TIPO_ERRO;
     }
 
@@ -163,9 +174,16 @@ int verificar_binaria_numerica(int t1, int t2) {
 
 /* Verificar se o tipo passado para a expr em NOT expr é um tipo numerico*/
 
-int verificar_not(int tipo) {
-
+int verificar_not(int tipo, int linha, int coluna) {
     if (tipo == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    if (!eh_numerico(tipo)) {
+        erro_semantico = 1;
+        fprintf(stderr,
+            "Erro semantico na linha %d, coluna %d: operador '!' exige operando numerico.\n",
+            linha, coluna);
         return TIPO_ERRO;
     }
 
@@ -174,22 +192,51 @@ int verificar_not(int tipo) {
 
 /* Verificar se o tipo passado para as definições de condicionais são tipo numerico*/
 
-void verificar_condicao(int tipo) {
-
+void verificar_condicao(int tipo, int linha, int coluna, const char *contexto) {
     if (tipo == TIPO_ERRO) {
         return;
+    }
+
+    if (!eh_numerico(tipo)) {
+        erro_semantico = 1;
+        fprintf(stderr,
+            "Erro semantico na linha %d, coluna %d: condicao do %s deve ser numerica.\n",
+            linha, coluna, contexto);
     }
 }
 
 /* Verificar se o tipo passado para a definição de unario é um tipo numerico*/
 
-int verificar_menos_unario(int tipo) {
-
-    if (tipo == TIPO_ERRO) {
+int verificar_aritmetica(int t1, int t2, const char *op, int linha, int coluna) {
+    if (t1 == TIPO_ERRO || t2 == TIPO_ERRO) {
         return TIPO_ERRO;
     }
 
-    return tipo;
+    if (!eh_numerico(t1) || !eh_numerico(t2)) {
+        erro_semantico = 1;
+        fprintf(stderr,
+            "Erro semantico na linha %d, coluna %d: operador '%s' exige operandos numericos.\n",
+            linha, coluna, op);
+        return TIPO_ERRO;
+    }
+
+    if (textos_iguais(op, "%")) {
+        if (t1 != TIPO_INT || t2 != TIPO_INT) {
+            erro_semantico = 1;
+            fprintf(stderr,
+                "Erro semantico na linha %d, coluna %d: operador '%%' aceita apenas operandos int.\n",
+                linha, coluna);
+            return TIPO_ERRO;
+        }
+
+        return TIPO_INT;
+    }
+
+    if (t1 == TIPO_FLOAT || t2 == TIPO_FLOAT) {
+        return TIPO_FLOAT;
+    }
+
+    return TIPO_INT;
 }
 
 /* Verificação de tipos e promocao implicita nas expressoes aritmeticas.
@@ -202,6 +249,14 @@ int verificar_aritmetica(int t1, int t2, const char *op, int linha, int coluna) 
     /* 1. Propagação de erro, se um dos operandos ja falhou antes,
           retorna TIPO_ERRO imediatamente sem emitir mensagem duplicada. */
     if (t1 == TIPO_ERRO || t2 == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    if (!eh_numerico(t1) || !eh_numerico(t2)) {
+        erro_semantico = 1;
+        fprintf(stderr,
+            "Erro semantico na linha %d, coluna %d: operador '%s' exige operandos numericos.\n",
+            linha, coluna, op);
         return TIPO_ERRO;
     }
 
