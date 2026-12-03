@@ -16,6 +16,18 @@ int erro_semantico = 0;
 
 #define MAX_SIMBOLOS 256
 
+void gerar_rotulo(const char rotulo[]) {
+    printf("%s:\n", rotulo);
+}
+
+void gerar_goto(const char rotulo[]) {
+    printf("goto %s\n", rotulo);
+}
+
+void gerar_if_false(const char endereco[], const char rotulo[]) {
+    printf("ifFalse %s goto %s\n", endereco, rotulo);
+}
+
 /* Entrada da Tabela de Simbolos com escopo aninhado */
 typedef struct {
     char nome[50];
@@ -136,6 +148,48 @@ void verificar_atribuicao(int tipo_var, int tipo_expr, const char *nome_var, int
             "Erro semantico na linha %d, coluna %d: tipos incompativeis na atribuicao para '%s' (esperado '%s', recebido '%s').\n",
             linha, coluna, nome_var, nome_tipo(tipo_var), nome_tipo(tipo_expr));
     }
+}
+
+/* Verificar se os tipos passados correspondem aos tipos numericos (INT ou FLOAT) */
+
+int verificar_binaria_numerica(int t1, int t2) {
+
+    if (t1 == TIPO_ERRO || t2 == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    return TIPO_INT;
+}
+
+/* Verificar se o tipo passado para a expr em NOT expr é um tipo numerico*/
+
+int verificar_not(int tipo) {
+
+    if (tipo == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    return TIPO_INT;
+}
+
+/* Verificar se o tipo passado para as definições de condicionais são tipo numerico*/
+
+void verificar_condicao(int tipo) {
+
+    if (tipo == TIPO_ERRO) {
+        return;
+    }
+}
+
+/* Verificar se o tipo passado para a definição de unario é um tipo numerico*/
+
+int verificar_menos_unario(int tipo) {
+
+    if (tipo == TIPO_ERRO) {
+        return TIPO_ERRO;
+    }
+
+    return tipo;
 }
 
 /* Verificação de tipos e promocao implicita nas expressoes aritmeticas.
@@ -315,14 +369,26 @@ operando : ID
    "else if" nao precisa de regra propria: o comando apos o ELSE pode ser
    outro cond. */
 
-cond : IF OPEN_PARENTHESES expr CLOSE_PARENTHESES comando %prec IFX
-     | IF OPEN_PARENTHESES expr CLOSE_PARENTHESES comando ELSE comando
+cond : IF OPEN_PARENTHESES expr CLOSE_PARENTHESES 
+       {
+           verificar_condicao($3, token_line, token_column, "if");
+       }
+        comando %prec IFX
+     | IF OPEN_PARENTHESES expr CLOSE_PARENTHESES 
+       {
+           verificar_condicao($3, token_line, token_column, "if");
+       }
+       comando ELSE comando
      ;
 
 
 /* Loop while */
 /* Semelhante ao IF/ELSE permite o uso com chaves "{ }" e/ou sem quando na frente do while, seguindo a mesma logica */
-loop : WHILE OPEN_PARENTHESES expr CLOSE_PARENTHESES comando
+loop : WHILE OPEN_PARENTHESES expr CLOSE_PARENTHESES 
+       {
+           verificar_condicao($3, token_line, token_column, "while");
+       }
+       comando
      ;
 
 /* Print precisa obrigatoramente de um argumento*/
@@ -342,15 +408,15 @@ bloco_sep : OPEN_BRACES { abrir_escopo(); } bloco CLOSE_BRACES { fechar_escopo()
           ;
 
 /*EXPRESSÕES*/
-expr : expr OR expr   { $$ = TIPO_INT; }
-     | expr AND expr  { $$ = TIPO_INT; }
+expr : expr OR expr   { $$ = verificar_binaria_numerica($1, $3, "||", token_line, token_column); }
+     | expr AND expr  { $$ = verificar_binaria_numerica($1, $3, "&&", token_line, token_column); }
      /*EXPRESSÕES RELACIONAIS*/
-     | expr EE expr   { $$ = TIPO_INT; }
-     | expr NE expr   { $$ = TIPO_INT; }
-     | expr LT expr   { $$ = TIPO_INT; }
-     | expr GT expr   { $$ = TIPO_INT; }
-     | expr LE expr   { $$ = TIPO_INT; }
-     | expr GE expr   { $$ = TIPO_INT; }
+     | expr EE expr   { $$ = verificar_binaria_numerica($1, $3, "==", token_line, token_column); }
+     | expr NE expr   { $$ = verificar_binaria_numerica($1, $3, "!=", token_line, token_column);}
+     | expr LT expr   { $$ = verificar_binaria_numerica($1, $3, "<", token_line, token_column); }
+     | expr GT expr   { $$ = verificar_binaria_numerica($1, $3, ">", token_line, token_column); }
+     | expr LE expr   { $$ = verificar_binaria_numerica($1, $3, "<=", token_line, token_column); }
+     | expr GE expr   { $$ = verificar_binaria_numerica($1, $3, ">=", token_line, token_column); }
      /* EXPRESSOES ARITMETICAS:
         '+', '-', '*', '/': aceitam int/float e promovem para float se houver operando float.
         '%': aceita exclusivamente operandos int.
@@ -362,8 +428,8 @@ expr : expr OR expr   { $$ = TIPO_INT; }
      | expr MOD expr   { $$ = verificar_aritmetica($1, $3, "%", token_line, token_column); }
      /* Operadores unarios: tem a MAIOR precedencia da gramatica.
         %prec UMINUS faz o '-' unario usar a precedencia de UMINUS e nao a do '-' binario */
-     | NOT expr                 { $$ = TIPO_INT; }
-     | MINUS expr %prec UMINUS  { $$ = $2; }
+     | NOT expr                 { $$ = verificar_not($2, token_line, token_column); }
+     | MINUS expr %prec UMINUS  { $$ = verificar_menos_unario($2, token_line, token_column); }
      /* Parenteses */
      | OPEN_PARENTHESES expr CLOSE_PARENTHESES { $$ = $2; }
      /* Valores que podem ser substituidos nas expressões*/
